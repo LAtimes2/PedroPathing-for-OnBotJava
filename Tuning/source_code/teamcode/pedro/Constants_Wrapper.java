@@ -10,10 +10,15 @@ import com.pedropathing.math.Matrix;
 import com.pedropathing.math.Vector2D;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
+import com.pedropathing.revhub.localizers.Encoder;
 import com.pedropathing.revhub.localizers.OctoQuadConfig;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
+import com.pedropathing.revhub.localizers.RevHubIMU;
+import com.pedropathing.revhub.localizers.TwoWheelConfig;
+import com.pedropathing.revhub.localizers.TwoWheelLocalizer;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ReadWriteFile;
@@ -40,7 +45,8 @@ public class Constants_Wrapper {
     {
         None,
         Pinpoint,
-        OctoQuad
+        OctoQuad,
+        Two_Wheel, TwoWheel
     }
 
     public enum AlgorithmType
@@ -54,6 +60,7 @@ public class Constants_Wrapper {
     public static MecanumConfig mecanumConfig = null;
     public static PinpointConfig pinpointConfig = null;
     public static OctoQuadConfig OctoQuadConfig = null;
+    public static TwoWheelConfig twoWheelConfig = null;
     public static ForesightConfig foresightConfig = null;
 
 
@@ -63,6 +70,7 @@ public class Constants_Wrapper {
             "/../java/src/org/firstinspires/ftc/teamcode/pedro/pedroTuningResults.txt").replaceAll("/settings/..", "");
     static File outputFile = new File (outputFilename);
     static FileWriter outputFileWriter;
+    static boolean outputFileOpen = false;
 
     static String constantsFilename = outputFile.getParent() + "/Constants.java";
     static File constantsFile = new File(constantsFilename);
@@ -77,11 +85,14 @@ public class Constants_Wrapper {
 
     public static void initialize()
     {
-        try {
-            outputFileWriter = new FileWriter (outputFilename);
-        } catch (IOException e) {
-            RobotLog.ee("PedroConstants", "Can't open Log file " + outputFilename);
-            throw new RuntimeException(e);
+        if (!outputFileOpen) {
+            try {
+                outputFileWriter = new FileWriter(outputFilename);
+                outputFileOpen = true;
+            } catch (IOException e) {
+                RobotLog.ee("PedroConstants", "Can't open Log file " + outputFilename);
+                throw new RuntimeException(e);
+            }
         }
 
         Date date= new java.util.Date();
@@ -96,11 +107,13 @@ public class Constants_Wrapper {
 
         parseAlgorithm();
 
+/***        keep open, will it get updated?
         try {
             outputFileWriter.close();
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+***/
     }
 
 //    public static OctoQuadConfig localizerConfig = new OctoQuadConfig(c -> {
@@ -117,32 +130,6 @@ public class Constants_Wrapper {
 //        c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
 //        c.headingScalar.set(0.9782953461916506);
 //    });
-
-//    public static ForesightConfig foresightConfig = new ForesightConfig(
-//            c -> {
-//                Controller primaryTranslationalForward = Controller.proportional(0.17093325545982527);
-//                Controller secondaryTranslationalForward = Controller.proportional(0.06315527047170015);
-//                Controller primaryTranslationalLateral = Controller.proportional(0.2511833431196349);
-//                Controller secondaryTranslationalLateral = Controller.proportional(0.09280553354016499);
-//
-//                c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
-//                c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
-//
-//                c.coast.set(Controller.proportionalFeedforward(0.02056012966589839));
-//                c.brake.set(Controller.proportionalFeedforward(0.01747611021601363));
-//
-//                c.headingFeedback.set(Controller.proportional(6.3456625130883815));
-//                c.headingBrakeCoefficients.set(Vector2D.cartesian(0.06411745227122594, 0.002723216407069673));
-//
-//                c.linearBrakeCoefficients.set(Matrix.diag(0.042949429668350414, 0.042955872445727274));
-//                c.quadraticBrakeCoefficients.set(Matrix.diag(0.0019615448323202014, 0.0022127861985189925));
-//
-//                c.maxAchievableForwardVelocity.set(49.24315034293753);
-//                c.maxAchievableStrafeVelocity.set(44.75438389286493);
-//                c.naturalForwardDeceleration.set(43.60689562732942);
-//                c.naturalStrafeDeceleration.set(65.22385129704244);
-//            }
-//    );
 
     public static Follower create(HardwareMap hardwareMap) {
 
@@ -234,15 +221,32 @@ public class Constants_Wrapper {
 
         if (localizerType == LocalizerType.Pinpoint) {
             localizer = new PinpointLocalizer(hardwareMap, pinpointConfig);
+logMessage("getLocalizer Pinpoint");
+        }
+        else if (localizerType == LocalizerType.TwoWheel) {
+            localizer = new TwoWheelLocalizer(hardwareMap, twoWheelConfig);
+logMessage("getLocalizer TwoWheel");
         }
 
         return localizer;
     }
 
-    private static void logMessage(String message) {
+    public static boolean localizerIsNull ()
+    {
+        boolean isNull = false;
+
+        if (localizerType == LocalizerType.None)
+        {
+            isNull = true;
+        }
+
+        return isNull;
+    }
+    public static void logMessage(String message) {
         RobotLog.ii("PedroConstants", message);
         try {
             outputFileWriter.write(message + "\n");
+            outputFileWriter.flush();
         } catch (IOException e) {
             RobotLog.ee("PedroConstants", "IOException in logMessage");
             throw new RuntimeException(e);
@@ -250,10 +254,11 @@ public class Constants_Wrapper {
     }
 
 
-    private static void logErrorMessage(String message) {
+    public static void logErrorMessage(String message) {
         RobotLog.ee("PedroConstants", message);
         try {
             outputFileWriter.write("*** ERROR:" + message + "\n");
+            outputFileWriter.flush();
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -457,6 +462,19 @@ public class Constants_Wrapper {
         GoBildaPinpointDriver.EncoderDirection xPodDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
         GoBildaPinpointDriver.EncoderDirection yPodDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
 
+        String xPodName = "";
+        String yPodName = "";
+        String imuName = "";
+        double forwardTicksToInches = 0.0;
+        double strafeTicksToInches = 0.0;
+        double xPodDirectionTwoWheel = Encoder.FORWARD;
+        double yPodDirectionTwoWheel = Encoder.FORWARD;
+        RevHubOrientationOnRobot.LogoFacingDirection logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.UP;
+        RevHubOrientationOnRobot.UsbFacingDirection usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
+
+
+        localizerType = LocalizerType.None;
+
         try (Scanner scanner = new Scanner(constantsFile)) {
             logMessage("--- Localizer: Found Constants file ---");
 
@@ -466,60 +484,158 @@ public class Constants_Wrapper {
                 if (line != null) {
 ////                    logMessage("line: " + line);
 
+
+                    // start of Pinpoint localizer
                     if (line.contains(" PinpointConfig "))
                     {
                         localizerType = LocalizerType.Pinpoint;
+                        itemsFound= 0;
                         logMessage("* Using Pinpoint localizer");
                     }
 
-                    if (line.contains("c.name.set")) {
-                        name = getString(line);
-                        itemsFound++;
-                        logMessage("name: " + name);
-                    }
-
-                    if (line.contains("c.podType.set")) {
-                        if (line.contains("goBILDA_SWINGARM_POD")) {
-                            podType = GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD;
+                    if (localizerType == LocalizerType.Pinpoint)
+                    {
+                        if (line.contains("c.name.set")) {
+                            name = getString(line);
+                            itemsFound++;
+                            logMessage("name: " + name);
                         }
-                        itemsFound++;
-                        customPodScalar = false;
-                        logMessage("podType: " + podType.toString());
-                    }
 
-                    if (line.contains("c.ticksPerUnit.set")) {
-                        ticksPerUnit = getDouble(line);
-                        itemsFound++;
-                        customPodScalar = true;
-                        logMessage("ticksPerUnit: " + ticksPerUnit);
-                    }
-
-                    if (line.contains("c.xPodOffset.set")) {
-                        xPodOffset = getDouble(line);
-                        itemsFound++;
-                        logMessage("xPodOffset: " + xPodOffset);
-                    }
-
-                    if (line.contains("c.yPodOffset.set")) {
-                        yPodOffset = getDouble(line);
-                        itemsFound++;
-                        logMessage("yPodOffset: " + yPodOffset);
-                    }
-
-                    if (line.contains("c.xPodDirection.set")) {
-                        if (line.contains("REVERSED")) {
-                            xPodDirection = GoBildaPinpointDriver.EncoderDirection.REVERSED;
+                        if (line.contains("c.podType.set")) {
+                            if (line.contains("goBILDA_SWINGARM_POD")) {
+                                podType = GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD;
+                            }
+                            itemsFound++;
+                            customPodScalar = false;
+                            logMessage("podType: " + podType.toString());
                         }
-                        itemsFound++;
-                        logMessage("xPodDirection: " + xPodDirection.toString());
+
+                        if (line.contains("c.ticksPerUnit.set")) {
+                            ticksPerUnit = getDouble(line);
+                            itemsFound++;
+                            customPodScalar = true;
+                            logMessage("ticksPerUnit: " + ticksPerUnit);
+                        }
+
+                        if (line.contains("c.xPodOffset.set")) {
+                            xPodOffset = getDouble(line);
+                            itemsFound++;
+                            logMessage("xPodOffset: " + xPodOffset);
+                        }
+
+                        if (line.contains("c.yPodOffset.set")) {
+                            yPodOffset = getDouble(line);
+                            itemsFound++;
+                            logMessage("yPodOffset: " + yPodOffset);
+                        }
+
+                        if (line.contains("c.xPodDirection.set")) {
+                            if (line.contains("REVERSED")) {
+                                xPodDirection = GoBildaPinpointDriver.EncoderDirection.REVERSED;
+                            }
+                            itemsFound++;
+                            logMessage("xPodDirection: " + xPodDirection.toString());
+                        }
+
+                        if (line.contains("c.yPodDirection.set")) {
+                            if (line.contains("REVERSED")) {
+                                yPodDirection = GoBildaPinpointDriver.EncoderDirection.REVERSED;
+                            }
+                            itemsFound++;
+                            logMessage("yPodDirection: " + yPodDirection.toString());
+                        }
                     }
 
-                    if (line.contains("c.yPodDirection.set")) {
-                        if (line.contains("REVERSED")) {
-                            yPodDirection = GoBildaPinpointDriver.EncoderDirection.REVERSED;
+
+                    // start of TwoWheel localizer
+                    if (line.contains(" TwoWheelConfig "))
+                    {
+                        localizerType = LocalizerType.TwoWheel;
+                        itemsFound = 0;
+                        logMessage("* Using TwoWheel localizer");
+                    }
+
+                    if (localizerType == LocalizerType.TwoWheel)
+                    {
+                        if (line.contains("c.xPodName.set")) {
+                            xPodName = getString(line);
+                            itemsFound++;
+                            logMessage("xPodName: " + xPodName);
                         }
-                        itemsFound++;
-                        logMessage("yPodDirection: " + yPodDirection.toString());
+
+                        if (line.contains("c.yPodName.set")) {
+                            yPodName = getString(line);
+                            itemsFound++;
+                            logMessage("yPodName: " + yPodName);
+                        }
+
+                        if (line.contains("c.imuName.set")) {
+                            imuName = getString(line);
+                            itemsFound++;
+                            logMessage("imuName: " + imuName);
+                        }
+
+                        if (line.contains("c.xPodOffset.set")) {
+                            xPodOffset = getDouble(line);
+                            itemsFound++;
+                            logMessage("xPodOffset: " + xPodOffset);
+                        }
+
+                        if (line.contains("c.yPodOffset.set")) {
+                            yPodOffset = getDouble(line);
+                            itemsFound++;
+                            logMessage("yPodOffset: " + yPodOffset);
+                        }
+
+                        if (line.contains("c.forwardTicksToInches.set")) {
+                            forwardTicksToInches = getDouble(line);
+                            itemsFound++;
+                            logMessage("forwardTicksToInches: " + forwardTicksToInches);
+                        }
+
+                        if (line.contains("c.strafeTicksToInches.set")) {
+                            strafeTicksToInches = getDouble(line);
+                            itemsFound++;
+                            logMessage("strafeTicksToInches: " + strafeTicksToInches);
+                        }
+
+                        if (line.contains("c.xPodDirection.set")) {
+                            if (line.contains("Encoder.REVERSE")) {
+                                xPodDirectionTwoWheel = Encoder.REVERSE;
+                            }
+                            itemsFound++;
+                            logMessage("xPodDirection: " + xPodDirectionTwoWheel);
+                        }
+
+                        if (line.contains("c.yPodDirection.set")) {
+                            if (line.contains("Encoder.REVERSE")) {
+                                yPodDirectionTwoWheel = Encoder.REVERSE;
+                            }
+                            itemsFound++;
+                            logMessage("yPodDirection: " + yPodDirectionTwoWheel);
+                        }
+
+                        if (line.contains("LogoFacingDirection")) {
+                            if (line.contains("UP")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.UP;
+                            if (line.contains("DOWN")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.DOWN;
+                            if (line.contains("LEFT")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.LEFT;
+                            if (line.contains("RIGHT")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.RIGHT;
+                            if (line.contains("FORWARD")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.FORWARD;
+                            if (line.contains("BACKWARD")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.BACKWARD;
+                            itemsFound++;
+                            logMessage("logoDirection: " + logoDirection.toString());
+                        }
+
+                        if (line.contains("UsbFacingDirection")) {
+                            if (line.contains("UP")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.UP;
+                            if (line.contains("DOWN")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.DOWN;
+                            if (line.contains("LEFT")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.LEFT;
+                            if (line.contains("RIGHT")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.RIGHT;
+                            if (line.contains("FORWARD")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
+                            if (line.contains("BACKWARD")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.BACKWARD;
+                            itemsFound++;
+                            logMessage("usbDirection: " + usbDirection.toString());
+                        }
                     }
                 }
             }
@@ -527,17 +643,19 @@ public class Constants_Wrapper {
             logErrorMessage("The specified Java file was not found. " + e.getMessage());
         }
 
-        // need to be final for lambda expression below
-        String finalName = name;
-        boolean finalCustomPodScalar = customPodScalar;
-        GoBildaPinpointDriver.GoBildaOdometryPods finalPodType = podType;
-        OptionalDouble finalTicksPerUnit = OptionalDouble.of(ticksPerUnit);
-        double finalXPodOffset = xPodOffset;
-        double finalYPodOffset = yPodOffset;
-        GoBildaPinpointDriver.EncoderDirection finalXPodDirection = xPodDirection;
-        GoBildaPinpointDriver.EncoderDirection finalYPodDirection = yPodDirection;
 
-        if (localizerType == LocalizerType.Pinpoint) {
+        if (localizerType == LocalizerType.Pinpoint)
+        {
+            // need to be final for lambda expression below
+            String finalName = name;
+            boolean finalCustomPodScalar = customPodScalar;
+            GoBildaPinpointDriver.GoBildaOdometryPods finalPodType = podType;
+            OptionalDouble finalTicksPerUnit = OptionalDouble.of(ticksPerUnit);
+            double finalXPodOffset = xPodOffset;
+            double finalYPodOffset = yPodOffset;
+            GoBildaPinpointDriver.EncoderDirection finalXPodDirection = xPodDirection;
+            GoBildaPinpointDriver.EncoderDirection finalYPodDirection = yPodDirection;
+
             if (itemsFound == 6) {
                 pinpointConfig = new PinpointConfig(c -> {
                     c.name.set(finalName);
@@ -562,6 +680,42 @@ public class Constants_Wrapper {
                 // parsing didn't find all the necessary data
                 pinpointConfig = null;
                 logErrorMessage("Pinpoint Localizer: not enough items found in definition");
+            }
+        }
+        else if (localizerType == LocalizerType.TwoWheel)
+        {
+            // need to be final for lambda expression below
+            String finalXPodName = xPodName;
+            String finalYPodName = yPodName;
+            String finalImuName = imuName;
+            double finalXPodOffset = xPodOffset;
+            double finalYPodOffset = yPodOffset;
+            double finalForwardTicksToInches = forwardTicksToInches;
+            double finalStrafeTicksToInches = strafeTicksToInches;
+            double finalXPodDirectionTwoWheel = xPodDirectionTwoWheel;
+            double finalYPodDirectionTwoWheel = yPodDirectionTwoWheel;
+            RevHubOrientationOnRobot.LogoFacingDirection finalLogoDirection = logoDirection;
+            RevHubOrientationOnRobot.UsbFacingDirection finalUsbDirection = usbDirection;
+
+            if (itemsFound == 11) {
+                twoWheelConfig = new TwoWheelConfig(c -> {
+                    c.xPodName.set(finalXPodName);
+                    c.yPodName.set(finalYPodName);
+                    c.imuName.set(finalImuName);
+                    c.xPodOffset.set(finalXPodOffset);
+                    c.yPodOffset.set(finalYPodOffset);
+                    c.forwardTicksToInches.set(finalForwardTicksToInches);
+                    c.strafeTicksToInches.set(finalStrafeTicksToInches);
+                    c.xPodDirection.set(finalXPodDirectionTwoWheel);
+                    c.yPodDirection.set(finalYPodDirectionTwoWheel);
+                    c.imu.set(new RevHubIMU(new RevHubOrientationOnRobot(finalLogoDirection, finalUsbDirection)));
+                });
+
+                logMessage("* TwoWheel Localizer configuration successfully initialized");
+            } else {
+                // parsing didn't find all the necessary data
+                twoWheelConfig = null;
+                logErrorMessage("TwoWheel Localizer: not enough items found in definition");
             }
         }
         else {

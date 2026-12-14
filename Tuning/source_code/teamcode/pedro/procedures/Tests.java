@@ -22,6 +22,8 @@ import java.util.function.Supplier;
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 
+import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.hardwareMap;
+
 import org.firstinspires.ftc.teamcode.pedro.Constants_Wrapper;
 
 public class Tests extends Procedure {
@@ -61,6 +63,11 @@ public class Tests extends Procedure {
         boolean algorithm = true, localizer = true, drivetrain = true;
 
 Constants_Wrapper.initialize();   // OnBotJava
+        localizerFunction = (hardwareMap) -> Constants_Wrapper.getLocalizer(hardwareMap);
+        if (Constants_Wrapper.localizerIsNull())
+        {
+            localizer = false;
+        }
 
         if (algorithmSupplier == null)
             algorithm = false;
@@ -84,16 +91,22 @@ Constants_Wrapper.initialize();   // OnBotJava
             case HOLD:
                 if (!algorithm)
                     throw new IllegalArgumentException("Algorithm is required for Hold Test.");
+                if (!localizer)
+                    throw new IllegalArgumentException("Localizer is required for Hold Test.");
                 completed = runOpMode(new TestsHold(followerFunction));
                 break;
             case LINE:
                 if (!algorithm)
-                    throw new IllegalArgumentException("Algorithm is required for Hold Test.");
+                    throw new IllegalArgumentException("Algorithm is required for Line Test.");
+                if (!localizer)
+                    throw new IllegalArgumentException("Localizer is required for Line Test.");
                 completed = runOpMode(new TestsLine(followerFunction, distance.get()));
                 break;
             case CURVED:
                 if (!algorithm)
-                    throw new IllegalArgumentException("Algorithm is required for Hold Test.");
+                    throw new IllegalArgumentException("Algorithm is required for Curved Test.");
+                if (!localizer)
+                    throw new IllegalArgumentException("Localizer is required for Curved Test.");
                 completed = runOpMode(new TestsCurve(followerFunction, distance.get()));
                 break;
             case INTERPOLATION_CURVED:
@@ -143,7 +156,9 @@ class TestsHold extends TuningOpMode<Boolean> {
 
     @Override
     public Boolean runTuningOpMode() throws InterruptedException {
+Constants_Wrapper.logMessage("test run start");
         Follower follower = followerFunction.apply(hardwareMap);
+Constants_Wrapper.logMessage("test run follower initialized");
         follower.setPose(Pose.zero());
         Thread.sleep(1000);
         waitForStart();

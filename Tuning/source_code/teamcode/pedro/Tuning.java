@@ -30,9 +30,10 @@ public class Tuning {
 
     @Tuner(name = "Foresight Tuner")
     public static Procedure foresightTuner() {
-///        Constants_Wrapper.initialize();
- ///       return new ForesightTuner((hardwareMap) -> Constants_Wrapper.getLocalizer(hardwareMap), (hardwareMap) -> new Mecanum(hardwareMap, Constants_Wrapper.mecanumConfig));
-        return new ForesightTuner((hardwareMap) -> new PinpointLocalizer(hardwareMap, Constants_Wrapper.pinpointConfig), (hardwareMap) -> new Mecanum(hardwareMap, Constants_Wrapper.mecanumConfig));
+        Constants_Wrapper.logMessage("FOresigh Tuner");
+        ///        Constants_Wrapper.initialize();
+        return new ForesightTuner(Constants_Wrapper::getLocalizer, (hardwareMap) -> new Mecanum(hardwareMap, Constants_Wrapper.mecanumConfig));
+ ///       return new ForesightTuner((hardwareMap) -> new PinpointLocalizer(hardwareMap, Constants_Wrapper.pinpointConfig), (hardwareMap) -> new Mecanum(hardwareMap, Constants_Wrapper.mecanumConfig));
 ///        return new ForesightTuner((hardwareMap) -> new OctoQuadLocalizer(hardwareMap, Constants.localizerConfig), (hardwareMap) -> new Mecanum(hardwareMap, Constants.drivetrainConfig));
     }
 
