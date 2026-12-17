@@ -804,17 +804,22 @@ logMessage("getLocalizer TwoWheel");
         {
             // need to be final for lambda expression below
             String finalName = name;
-            boolean finalCustomPodScalar = customPodScalar;
+            int finalXPodPort = xPodPort;
+            int finalYPodPort = yPodPort;
             GoBildaPinpointDriver.GoBildaOdometryPods finalPodType = podType;
             Double finalTicksPerUnit = ticksPerUnit;
             double finalXPodOffset = xPodOffset;
             double finalYPodOffset = yPodOffset;
-            GoBildaPinpointDriver.EncoderDirection finalXPodDirection = xPodDirection;
-            GoBildaPinpointDriver.EncoderDirection finalYPodDirection = yPodDirection;
+            OctoQuad.EncoderDirection finalXPodDirection = xPodDirectionOctoquad;
+            OctoQuad.EncoderDirection finalYPodDirection = yPodDirectionOctoquad;
+            OctoQuad.I2cRecoveryMode finalI2cRecoveryMode = i2cRecoveryMode;
+            double finalHeadingScalar = headingScalar;
 
             if (itemsFound == 12) {
                 octoQuadConfig = new OctoQuadConfig(c -> {
                     c.name.set(finalName);
+                    c.xPodPort.set(finalXPodPort);
+                    c.yPodPort.set(finalYPodPort);
                     c.ticksPerUnit.set(finalTicksPerUnit);
                     c.xPodOffset.set(finalXPodOffset);
                     c.yPodOffset.set(finalYPodOffset);
@@ -822,6 +827,8 @@ logMessage("getLocalizer TwoWheel");
                     c.yPodDirection.set(finalYPodDirection);
                     c.globalDistanceUnit.set(DistanceUnit.INCH);
                     c.offsetUnits.set(DistanceUnit.INCH);
+                    c.i2cRecoveryMode.set(finalI2cRecoveryMode);
+                    c.headingScalar.set(finalHeadingScalar);
                 });
 
                 logMessage("* OctoQuad Localizer configuration successfully initialized");
