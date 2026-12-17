@@ -17,6 +17,7 @@ import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.pedropathing.revhub.localizers.RevHubIMU;
 import com.pedropathing.revhub.localizers.TwoWheelConfig;
 import com.pedropathing.revhub.localizers.TwoWheelLocalizer;
+import com.qualcomm.hardware.digitalchickenlabs.OctoQuad;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -46,7 +47,7 @@ public class Constants_Wrapper {
         None,
         Pinpoint,
         OctoQuad,
-        Two_Wheel, TwoWheel
+        TwoWheel
     }
 
     public enum AlgorithmType
@@ -59,7 +60,7 @@ public class Constants_Wrapper {
     public static AlgorithmType algorithmType = AlgorithmType.None;
     public static MecanumConfig mecanumConfig = null;
     public static PinpointConfig pinpointConfig = null;
-    public static OctoQuadConfig OctoQuadConfig = null;
+    public static OctoQuadConfig octoQuadConfig = null;
     public static TwoWheelConfig twoWheelConfig = null;
     public static ForesightConfig foresightConfig = null;
 
@@ -77,6 +78,7 @@ public class Constants_Wrapper {
 
     // an invalid value, returned from getDouble if parsed invalid number
     static final double INVALID = -999999.9;
+    static final int INVALID_INTEGER = -999999;
 
     // initialize at instantiation
     static {
@@ -115,21 +117,6 @@ public class Constants_Wrapper {
         }
 ***/
     }
-
-//    public static OctoQuadConfig localizerConfig = new OctoQuadConfig(c -> {
-//        c.name.set("octoquad");
-//        c.xPodPort.set(0);
-//        c.yPodPort.set(1);
-//        c.ticksPerUnit.set(505.316944406);
-//        c.xPodOffset.set(2.6181102362204727);
-//        c.yPodOffset.set(4.862204724409449);
-//        c.xPodDirection.set(OctoQuad.EncoderDirection.REVERSE);
-//        c.yPodDirection.set(OctoQuad.EncoderDirection.FORWARD);
-//        c.globalDistanceUnit.set(DistanceUnit.INCH);
-//        c.offsetUnits.set(DistanceUnit.INCH);
-//        c.i2cRecoveryMode.set(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
-//        c.headingScalar.set(0.9782953461916506);
-//    });
 
     public static Follower create(HardwareMap hardwareMap) {
 
@@ -194,6 +181,26 @@ public class Constants_Wrapper {
                 returnValue = Double.parseDouble(matcher.group(1));
             } catch (NumberFormatException e) {
                 returnValue = INVALID;
+            }
+        }
+
+        return returnValue;
+    }
+
+    private static int getInteger(String line)
+    {
+        // returns a number between last set of parentheses in the line
+        String constantRegex = ".*\\((.*?)\\)";
+        Pattern intPattern = Pattern.compile(constantRegex);
+
+        int returnValue = 0;
+
+        Matcher matcher = intPattern.matcher(line);
+        if (matcher.find()) {
+            try {
+                returnValue = Integer.parseInt(matcher.group(1));
+            } catch (NumberFormatException e) {
+                returnValue = INVALID_INTEGER;
             }
         }
 
@@ -453,6 +460,8 @@ logMessage("getLocalizer TwoWheel");
     private static void parseLocalizer() {
 
         int itemsFound = 0;
+
+        // Pinpoint variables
         String name = "";
         boolean customPodScalar = false;
         GoBildaPinpointDriver.GoBildaOdometryPods podType = GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD;
@@ -462,6 +471,17 @@ logMessage("getLocalizer TwoWheel");
         GoBildaPinpointDriver.EncoderDirection xPodDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
         GoBildaPinpointDriver.EncoderDirection yPodDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
 
+        // OctoQuad variables (name, x/yPodOffsets, ticksPerUnit are shared with Pinpoint)
+        int xPodPort = 0;
+        int yPodPort = 1;
+        OctoQuad.EncoderDirection xPodDirectionOctoquad = OctoQuad.EncoderDirection.FORWARD;
+        OctoQuad.EncoderDirection yPodDirectionOctoquad = OctoQuad.EncoderDirection.FORWARD;
+        DistanceUnit globalDistanceUnit = DistanceUnit.INCH;
+        DistanceUnit offsetUnits = DistanceUnit.INCH;
+        OctoQuad.I2cRecoveryMode i2cRecoveryMode = OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR;
+        double headingScalar = 0.0;
+
+        // TwoWheel variables (x,y PodOffsets are shared with Pinpoint)
         String xPodName = "";
         String yPodName = "";
         String imuName = "";
@@ -547,6 +567,102 @@ logMessage("getLocalizer TwoWheel");
                     }
 
 
+                    // start of OctoQuad localizer
+                    if (line.contains(" OctoQuadConfig "))
+                    {
+                        localizerType = LocalizerType.OctoQuad;
+                        itemsFound= 0;
+                        logMessage("* Using OctoQuad localizer");
+                    }
+
+                    if (localizerType == LocalizerType.OctoQuad)
+                    {
+                        if (line.contains("c.name.set")) {
+                            name = getString(line);
+                            itemsFound++;
+                            logMessage("name: " + name);
+                        }
+
+                        if (line.contains("c.xPodPort.set")) {
+                            xPodPort = getInteger(line);
+                            itemsFound++;
+                            logMessage("xPodPort: " + xPodPort);
+                        }
+
+                        if (line.contains("c.yPodPort.set")) {
+                            yPodPort = getInteger(line);
+                            itemsFound++;
+                            logMessage("yPodPort: " + yPodPort);
+                        }
+
+                        if (line.contains("c.ticksPerUnit.set")) {
+                            ticksPerUnit = getDouble(line);
+                            itemsFound++;
+                            logMessage("ticksPerUnit: " + ticksPerUnit);
+                        }
+
+                        if (line.contains("c.xPodOffset.set")) {
+                            xPodOffset = getDouble(line);
+                            itemsFound++;
+                            logMessage("xPodOffset: " + xPodOffset);
+                        }
+
+                        if (line.contains("c.yPodOffset.set")) {
+                            yPodOffset = getDouble(line);
+                            itemsFound++;
+                            logMessage("yPodOffset: " + yPodOffset);
+                        }
+
+                        if (line.contains("c.xPodDirection.set")) {
+                            if (line.contains("REVERSE")) {
+                                xPodDirectionOctoquad = OctoQuad.EncoderDirection.REVERSE;
+                            }
+                            itemsFound++;
+                            logMessage("xPodDirection: " + xPodDirectionOctoquad.toString());
+                        }
+
+                        if (line.contains("c.yPodDirection.set")) {
+                            if (line.contains("REVERSE")) {
+                                yPodDirectionOctoquad = OctoQuad.EncoderDirection.REVERSE;
+                            }
+                            itemsFound++;
+                            logMessage("yPodDirection: " + yPodDirectionOctoquad.toString());
+                        }
+
+                        if (line.contains("c.globalDistanceUnit.set")) {
+                            if (line.contains("METER")) globalDistanceUnit = DistanceUnit.METER;
+                            if (line.contains("CM")) globalDistanceUnit = DistanceUnit.CM;
+                            if (line.contains("MM")) globalDistanceUnit = DistanceUnit.MM;
+                            if (line.contains("INCH")) globalDistanceUnit = DistanceUnit.INCH;
+                            itemsFound++;
+                            logMessage("globalDistanceUnit: " + globalDistanceUnit.toString());
+                        }
+
+                        if (line.contains("c.offsetUnits.set")) {
+                            if (line.contains("METER")) offsetUnits = DistanceUnit.METER;
+                            if (line.contains("CM")) offsetUnits = DistanceUnit.CM;
+                            if (line.contains("MM")) offsetUnits = DistanceUnit.MM;
+                            if (line.contains("INCH")) offsetUnits = DistanceUnit.INCH;
+                            itemsFound++;
+                            logMessage("offsetUnits: " + offsetUnits.toString());
+                        }
+
+                        if (line.contains("c.i2cRecoveryMode.set")) {
+                            if (line.contains("NONE")) i2cRecoveryMode = OctoQuad.I2cRecoveryMode.NONE;
+                            if (line.contains("MODE_1_PERIPH_RST_ON_FRAME_ERR")) i2cRecoveryMode = OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR;
+                            if (line.contains("MODE_2_M1_PLUS_SCL_IDLE_ONESHOT_TGL")) i2cRecoveryMode = OctoQuad.I2cRecoveryMode.MODE_2_M1_PLUS_SCL_IDLE_ONESHOT_TGL;
+                            itemsFound++;
+                            logMessage("i2cRecoveryMode: " + i2cRecoveryMode.toString());
+                        }
+
+                        if (line.contains("c.headingScalar.set")) {
+                            headingScalar = getDouble(line);
+                            itemsFound++;
+                            logMessage("headingScalar: " + headingScalar);
+                        }
+                    }
+
+
                     // start of TwoWheel localizer
                     if (line.contains(" TwoWheelConfig "))
                     {
@@ -604,7 +720,8 @@ logMessage("getLocalizer TwoWheel");
                                 xPodDirectionTwoWheel = Encoder.REVERSE;
                             }
                             itemsFound++;
-                            logMessage("xPodDirection: " + xPodDirectionTwoWheel);
+                            logMessage("xPodDirection: " +
+                                    (xPodDirectionTwoWheel == Encoder.REVERSE ? "REVERSE" : "FORWARD"));
                         }
 
                         if (line.contains("c.yPodDirection.set")) {
@@ -612,7 +729,8 @@ logMessage("getLocalizer TwoWheel");
                                 yPodDirectionTwoWheel = Encoder.REVERSE;
                             }
                             itemsFound++;
-                            logMessage("yPodDirection: " + yPodDirectionTwoWheel);
+                            logMessage("yPodDirection: " +
+                                (yPodDirectionTwoWheel == Encoder.REVERSE ? "REVERSE" : "FORWARD"));
                         }
 
                         if (line.contains("LogoFacingDirection")) {
@@ -680,6 +798,37 @@ logMessage("getLocalizer TwoWheel");
                 // parsing didn't find all the necessary data
                 pinpointConfig = null;
                 logErrorMessage("Pinpoint Localizer: not enough items found in definition");
+            }
+        }
+        else if (localizerType == LocalizerType.OctoQuad)
+        {
+            // need to be final for lambda expression below
+            String finalName = name;
+            boolean finalCustomPodScalar = customPodScalar;
+            GoBildaPinpointDriver.GoBildaOdometryPods finalPodType = podType;
+            Double finalTicksPerUnit = ticksPerUnit;
+            double finalXPodOffset = xPodOffset;
+            double finalYPodOffset = yPodOffset;
+            GoBildaPinpointDriver.EncoderDirection finalXPodDirection = xPodDirection;
+            GoBildaPinpointDriver.EncoderDirection finalYPodDirection = yPodDirection;
+
+            if (itemsFound == 12) {
+                octoQuadConfig = new OctoQuadConfig(c -> {
+                    c.name.set(finalName);
+                    c.ticksPerUnit.set(finalTicksPerUnit);
+                    c.xPodOffset.set(finalXPodOffset);
+                    c.yPodOffset.set(finalYPodOffset);
+                    c.xPodDirection.set(finalXPodDirection);
+                    c.yPodDirection.set(finalYPodDirection);
+                    c.globalDistanceUnit.set(DistanceUnit.INCH);
+                    c.offsetUnits.set(DistanceUnit.INCH);
+                });
+
+                logMessage("* OctoQuad Localizer configuration successfully initialized");
+            } else {
+                // parsing didn't find all the necessary data
+                octoQuadConfig = null;
+                logErrorMessage("OctoQuad Localizer: not enough items found in definition");
             }
         }
         else if (localizerType == LocalizerType.TwoWheel)
