@@ -8,11 +8,11 @@ This repository provides files that can be uploaded to OnBotJava on an FTC Contr
 
 ## NOTE: PedroPathing version 3
 
-PedroPathing 3 changes how tuning works, using a web page. This is not working with OnBotJava yet (ever?), so there are 2 options:
+PedroPathing 3 changes how tuning works, using a web page. This is not working natively with OnBotJava yet (ever?), so there are 2 options:
 
 
 
-1. Do your tuning using OnBotJava (currently only supports Mecanum drivetrain, Pinpoint localizer and Foresight algorithm. More localizers coming soon). Follow the instructions in the Tuning folder in Tuning Instructions.pdf
+1. Do your tuning using a temporary application apk (currently only supports Mecanum drivetrain, Pinpoint, OctoQuad and Two Wheel localizer, and Foresight algorithm). Follow the instructions in the Tuning folder in Tuning Instructions.pdf
 2. Do your tuning using Android Studio QuickStart project, and copy the Constants.java file to OnBotJava
 
 
