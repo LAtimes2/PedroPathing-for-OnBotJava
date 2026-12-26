@@ -62,7 +62,9 @@ public class Tests extends Procedure {
         boolean completed = false;
         boolean algorithm = true, localizer = true, drivetrain = true;
 
-Constants_Wrapper.initialize();   // OnBotJava
+        // re-read constants file
+        Constants_Wrapper.initialize();   // OnBotJava
+
         localizerFunction = (hardwareMap) -> Constants_Wrapper.getLocalizer(hardwareMap);
         if (Constants_Wrapper.localizerIsNull())
         {
@@ -150,9 +152,7 @@ class TestsHold extends TuningOpMode<Boolean> {
 
     @Override
     public Boolean runTuningOpMode() throws InterruptedException {
-Constants_Wrapper.logMessage("test run start");
         Follower follower = followerFunction.apply(hardwareMap);
-Constants_Wrapper.logMessage("test run follower initialized");
         follower.setPose(Pose.zero());
         Thread.sleep(1000);
         waitForStart();

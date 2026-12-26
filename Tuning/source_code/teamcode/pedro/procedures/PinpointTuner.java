@@ -37,7 +37,8 @@ public class PinpointTuner extends Procedure {
     @Override
     public void run() throws InterruptedException {
 
-Constants_Wrapper.initialize();   // OnBotJava
+        // re-read constants file
+        Constants_Wrapper.initialize();   // OnBotJava
 
         Inputs inputs = inputs("Setup", "Set Pinpoint HardwareMap Name and Odometry Pod Type");
         Inputs.Field<String> pinpointName = inputs.s("HardwareMap Name").withDefault("pinpoint");

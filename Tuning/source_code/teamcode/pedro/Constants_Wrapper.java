@@ -12,6 +12,7 @@ import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.localizers.Encoder;
 import com.pedropathing.revhub.localizers.OctoQuadConfig;
+import com.pedropathing.revhub.localizers.OctoQuadLocalizer;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.pedropathing.revhub.localizers.RevHubIMU;
@@ -96,6 +97,15 @@ public class Constants_Wrapper {
                 throw new RuntimeException(e);
             }
         }
+        else {
+            // close and re-open the file - had problems with it not updating
+            try {
+                outputFileWriter.close();
+                outputFileWriter = new FileWriter(outputFilename, true);
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
 
         Date date= new java.util.Date();
         Timestamp timestamp = new Timestamp(date.getTime());
@@ -108,14 +118,6 @@ public class Constants_Wrapper {
         parseLocalizer();
 
         parseAlgorithm();
-
-/***        keep open, will it get updated?
-        try {
-            outputFileWriter.close();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-***/
     }
 
     public static Follower create(HardwareMap hardwareMap) {
@@ -228,11 +230,18 @@ public class Constants_Wrapper {
 
         if (localizerType == LocalizerType.Pinpoint) {
             localizer = new PinpointLocalizer(hardwareMap, pinpointConfig);
-logMessage("getLocalizer Pinpoint");
+            logMessage("getLocalizer Pinpoint");
+        }
+        else if (localizerType == LocalizerType.OctoQuad) {
+            localizer = new OctoQuadLocalizer(hardwareMap, octoQuadConfig);
+            logMessage("getLocalizer OctoQuad");
         }
         else if (localizerType == LocalizerType.TwoWheel) {
             localizer = new TwoWheelLocalizer(hardwareMap, twoWheelConfig);
-logMessage("getLocalizer TwoWheel");
+            logMessage("getLocalizer TwoWheel");
+        }
+        else {
+            logErrorMessage("invalid localizer type (or none)");
         }
 
         return localizer;
@@ -249,7 +258,9 @@ logMessage("getLocalizer TwoWheel");
 
         return isNull;
     }
-    public static void logMessage(String message) {
+
+    public static void logMessage(String message)
+    {
         RobotLog.ii("PedroConstants", message);
         try {
             outputFileWriter.write(message + "\n");
@@ -261,7 +272,8 @@ logMessage("getLocalizer TwoWheel");
     }
 
 
-    public static void logErrorMessage(String message) {
+    public static void logErrorMessage(String message)
+    {
         RobotLog.ee("PedroConstants", message);
         try {
             outputFileWriter.write("*** ERROR:" + message + "\n");
@@ -318,7 +330,7 @@ logMessage("getLocalizer TwoWheel");
 
                         // NOTE: this line is thrown away due to difficulty of maintaining
                         // state between calls. So it assumes comment starts at beginning
-                        // of the line (probably a good asumption)
+                        // of the line (probably a good assumption)
                         line = line.substring(0, startIndex).trim();
                     }
                 }
@@ -502,7 +514,7 @@ logMessage("getLocalizer TwoWheel");
                 String line = getNextLine(scanner);
 
                 if (line != null) {
-////                    logMessage("line: " + line);
+                    //// uncomment for debugging                    logMessage("line: " + line);
 
 
                     // start of Pinpoint localizer
@@ -631,26 +643,29 @@ logMessage("getLocalizer TwoWheel");
 
                         if (line.contains("c.globalDistanceUnit.set")) {
                             if (line.contains("METER")) globalDistanceUnit = DistanceUnit.METER;
-                            if (line.contains("CM")) globalDistanceUnit = DistanceUnit.CM;
-                            if (line.contains("MM")) globalDistanceUnit = DistanceUnit.MM;
-                            if (line.contains("INCH")) globalDistanceUnit = DistanceUnit.INCH;
+                            else if (line.contains("CM")) globalDistanceUnit = DistanceUnit.CM;
+                            else if (line.contains("MM")) globalDistanceUnit = DistanceUnit.MM;
+                            else if (line.contains("INCH")) globalDistanceUnit = DistanceUnit.INCH;
+                            else logMessage("Unknown globalDistanceUnit: " + line);
                             itemsFound++;
                             logMessage("globalDistanceUnit: " + globalDistanceUnit.toString());
                         }
 
                         if (line.contains("c.offsetUnits.set")) {
                             if (line.contains("METER")) offsetUnits = DistanceUnit.METER;
-                            if (line.contains("CM")) offsetUnits = DistanceUnit.CM;
-                            if (line.contains("MM")) offsetUnits = DistanceUnit.MM;
-                            if (line.contains("INCH")) offsetUnits = DistanceUnit.INCH;
+                            else if (line.contains("CM")) offsetUnits = DistanceUnit.CM;
+                            else if (line.contains("MM")) offsetUnits = DistanceUnit.MM;
+                            else if (line.contains("INCH")) offsetUnits = DistanceUnit.INCH;
+                            else logMessage("Unknown LogoFacingDirection: " + line);
                             itemsFound++;
                             logMessage("offsetUnits: " + offsetUnits.toString());
                         }
 
                         if (line.contains("c.i2cRecoveryMode.set")) {
                             if (line.contains("NONE")) i2cRecoveryMode = OctoQuad.I2cRecoveryMode.NONE;
-                            if (line.contains("MODE_1_PERIPH_RST_ON_FRAME_ERR")) i2cRecoveryMode = OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR;
-                            if (line.contains("MODE_2_M1_PLUS_SCL_IDLE_ONESHOT_TGL")) i2cRecoveryMode = OctoQuad.I2cRecoveryMode.MODE_2_M1_PLUS_SCL_IDLE_ONESHOT_TGL;
+                            else if (line.contains("MODE_1_PERIPH_RST_ON_FRAME_ERR")) i2cRecoveryMode = OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR;
+                            else if (line.contains("MODE_2_M1_PLUS_SCL_IDLE_ONESHOT_TGL")) i2cRecoveryMode = OctoQuad.I2cRecoveryMode.MODE_2_M1_PLUS_SCL_IDLE_ONESHOT_TGL;
+                            else logMessage("Unknown i2cRecoveryMode: " + line);
                             itemsFound++;
                             logMessage("i2cRecoveryMode: " + i2cRecoveryMode.toString());
                         }
@@ -735,22 +750,24 @@ logMessage("getLocalizer TwoWheel");
 
                         if (line.contains("LogoFacingDirection")) {
                             if (line.contains("UP")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.UP;
-                            if (line.contains("DOWN")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.DOWN;
-                            if (line.contains("LEFT")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.LEFT;
-                            if (line.contains("RIGHT")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.RIGHT;
-                            if (line.contains("FORWARD")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.FORWARD;
-                            if (line.contains("BACKWARD")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.BACKWARD;
+                            else if (line.contains("DOWN")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.DOWN;
+                            else if (line.contains("LEFT")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.LEFT;
+                            else if (line.contains("RIGHT")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.RIGHT;
+                            else if (line.contains("FORWARD")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.FORWARD;
+                            else if (line.contains("BACKWARD")) logoDirection = RevHubOrientationOnRobot.LogoFacingDirection.BACKWARD;
+                            else logMessage("Unknown LogoFacingDirection: " + line);
                             itemsFound++;
                             logMessage("logoDirection: " + logoDirection.toString());
                         }
 
                         if (line.contains("UsbFacingDirection")) {
                             if (line.contains("UP")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.UP;
-                            if (line.contains("DOWN")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.DOWN;
-                            if (line.contains("LEFT")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.LEFT;
-                            if (line.contains("RIGHT")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.RIGHT;
-                            if (line.contains("FORWARD")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
-                            if (line.contains("BACKWARD")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.BACKWARD;
+                            else if (line.contains("DOWN")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.DOWN;
+                            else if (line.contains("LEFT")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.LEFT;
+                            else if (line.contains("RIGHT")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.RIGHT;
+                            else if (line.contains("FORWARD")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
+                            else if (line.contains("BACKWARD")) usbDirection = RevHubOrientationOnRobot.UsbFacingDirection.BACKWARD;
+                            else logMessage("Unknown UsbFacingDirection: " + line);
                             itemsFound++;
                             logMessage("usbDirection: " + usbDirection.toString());
                         }
@@ -909,7 +926,7 @@ logMessage("getLocalizer TwoWheel");
                 String line = getNextLine(scanner);
 
                 if (line != null) {
-////                    logMessage("line: " + line);
+                    //// logMessage("line: " + line);
 
                     if (line.contains(" ForesightConfig "))
                     {

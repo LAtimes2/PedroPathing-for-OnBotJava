@@ -38,7 +38,8 @@ public class ForesightTuner extends Procedure {
     @Override
     public void run() throws InterruptedException {
 
-Constants_Wrapper.initialize();   // OnBotJava
+        // re-read constants file
+        Constants_Wrapper.initialize();   // OnBotJava
 
         List<Double> headingBraking = step(new HeadingBraking(localizerFunction, drivetrainFunction));
         if (headingBraking.size() < 2) abort("Heading Braking stopped before it finished. Run the tuner again.");
